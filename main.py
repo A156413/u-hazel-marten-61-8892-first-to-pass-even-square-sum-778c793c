@@ -27,6 +27,12 @@ tokens are converted and squared.
 import os
 import sys
 
+# Squares of many 1,000-digit evens can exceed Python's default
+# int<->str digit cap (4,300) both when parsing and when printing the
+# answer; lift it so a large-but-valid case cannot crash the program.
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
+
 
 def even_square_sum(data: bytes) -> int:
     """Return sum(x*x for even x in the integers written in *data*)."""
@@ -34,8 +40,14 @@ def even_square_sum(data: bytes) -> int:
     for token in data.split():
         # Last byte is the final digit; its ASCII parity matches the
         # digit's parity, hence the integer's parity (sign aside).
-        if token[-1] & 1 == 0:
-            value = int(token)
+        # Guard the digit range first: a stray non-numeric token (e.g.
+        # punctuation) whose last byte happens to be even must be
+        # skipped, not fed to int() where it would raise.
+        if 48 <= token[-1] <= 57 and token[-1] & 1 == 0:
+            try:
+                value = int(token)
+            except ValueError:
+                continue
             total += value * value
     return total
 
